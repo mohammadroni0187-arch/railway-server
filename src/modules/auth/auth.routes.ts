@@ -12,7 +12,6 @@ router.get('/', (req: Request, res: Response) => {
 router.get('/:stationId', (req:Request, res:Response)=>{
   res.status(200).json({
     success:true,
-    stationId:stationId,
   });
 });
 
