@@ -1,6 +1,8 @@
 import express, {type Request, type Response} from 'express';
 import {stations} from "../stations/stations.data.js"
 import { Train, trains } from './trains.data.js';
+import { isValidId, toCoachSummary } from '../coaches/coaches.routes.js';
+import { coaches } from '../coaches/coaches.data.js';
 
 
 
@@ -128,4 +130,28 @@ router.get("/:trainId/schedule", (req: Request, res: Response) => {
     runsOn: "Every day (simulated)",
     stops: train.stops,
   });
+});
+
+router.get("/:trainId/coaches", (req:Request, res:Response)=>{
+  const trainId= String (req.params.trainId).trim().toLowerCase();
+
+  if(!isValidId(trainId)){
+    res.status(400).json({
+      success:false, message:"Invalid train ID format"
+    });
+    return;
+  }
+  const train = findTrain(req);
+  if(!train){
+    res.status(404).json({success:false, message:"Train not found"});
+  }
+  const trainCoaches = coaches.filter((c)=>c.trainId === train?.id);
+  res.status(200).json({
+    success:true,
+    notice,
+    trainId:train?.id,
+    count:trainCoaches.length,
+    coaches:trainCoaches.map(toCoachSummary),
+  });
+
 });
