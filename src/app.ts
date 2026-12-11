@@ -5,6 +5,8 @@ import { router as trainRouter} from "./modules/train/train.routes.js";
 import { router } from "./modules/auth/auth.routes.js";
 import { router as stationsRouter } from "./modules/stations/stations.routes.js";
 import {router as coachesRouter} from "./modules/coaches/coaches.routes.js";
+import { router as seatHoldsRouter } from "./modules/reservations/seat-holds.routes.js";
+import { router as bookingsRouter } from "./modules/reservations/bookings.routes.js";
 
 const app = express();
 
@@ -19,6 +21,9 @@ app.use('/api/v1/trains', trainRouter)
 app.use("/api/v1/stations", stationsRouter);
 
 app.use("/api/v1/coaches", coachesRouter)
+
+app.use("/api/v1/seat-holds", seatHoldsRouter);
+app.use("/api/v1/bookings", bookingsRouter);
 
 // Health check API
 app.get("/api/health", (_req, res) => {
