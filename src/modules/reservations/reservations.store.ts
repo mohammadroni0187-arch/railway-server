@@ -30,6 +30,8 @@ export interface Booking{
   // so "confirmed" is only a provisional label.
   status: "confirmed";
   createdAt: string;
+  paymentStatus: "unpaid" | "paid";
+  ticketId:string | null;
 }
 
 export type HoldStatus = "active" | "expired" | "booked";
@@ -134,6 +136,8 @@ const booking:Booking={
     seatIds: [...hold.seatIds],
     journeyDate: hold.journeyDate,
     status: "confirmed",
+    paymentStatus:"unpaid",
+    ticketId: null,
     createdAt: new Date(now).toISOString(),
 };
 bookings.set(booking.id, booking);
@@ -144,3 +148,10 @@ export function getBooking(bookingId:string):Booking | undefined{
 return bookings.get(bookingId);
 }
 
+export function markBookingPaid(bookingId:string, ticketId:string):Booking | undefined{
+  const booking= bookings.get(bookingId);
+  if(!booking) return undefined;
+  booking.paymentStatus = "paid";
+  booking.ticketId = ticketId;
+  return booking
+}
