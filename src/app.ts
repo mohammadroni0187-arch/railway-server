@@ -13,8 +13,33 @@ import { router as ticketsRouter } from "./modules/payments/tickets.routes.js";
 const app = express();
 
 // Global middleware
-app.use(helmet());
-app.use(cors());
+//
+// Helmet keeps every default protection (CSP, HSTS, X-Frame-Options, nosniff,
+// referrer-policy, COOP...). Only its `Cross-Origin-Resource-Policy` default of
+// `same-origin` is relaxed: this API is meant to be read cross-origin from the
+// Next.js client, so CORP must agree with CORS instead of contradicting it.
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
+
+// CORS is restricted to the configured client origin. The package default is a
+// wide-open `*`, which would let any website call this API. `CLIENT_URL`
+// already exists in .env and matches the origin the browser runs on, so the
+// Next.js client at localhost:3000 keeps full access while every other origin
+// receives no Access-Control-Allow-Origin header at all (the browser then
+// refuses to expose the response to the caller's script).
+const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
+
+app.use(
+  cors({
+    origin: [clientUrl],
+    methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+
 app.use(express.json());
 
 // Mount auth router
