@@ -1,31 +1,32 @@
 
-import { MongoClient, Db } from "mongodb";
+import { MongoClient } from "mongodb";
+import "dotenv/config";
 
 const uri = process.env.MONGODB_URI;
-const dbName = process.env.DATABASE_NAME;
 
 if (!uri) {
-  throw new Error("MONGODB_URI is missing");
-}
-
-if (!dbName) {
-  throw new Error("DATABASE_NAME is missing");
+  throw new Error("MONGODB_URI is missing in .env");
 }
 
 const client = new MongoClient(uri);
 
-let database: Db;
+export async function connectToMongoDB() {
+  try {
+    await client.connect();
 
-export async function connectDB(): Promise<Db> {
-  if (database) {
-    return database;
+    // Connection সত্যিই কাজ করছে কি না পরীক্ষা
+    await client.db("admin").command({ ping: 1 });
+
+    console.log("MongoDB connected successfully!");
+
+    return client;
+  } catch (error) {
+    console.error("MongoDB connection failed:", error);
+    throw error;
   }
+}
 
-  await client.connect();
-
-  database = client.db(dbName);
-
-  console.log("MongoDB connected successfully");
-
-  return database;
+export async function disconnectFromMongoDB() {
+  await client.close();
+  console.log("MongoDB disconnected.");
 }
