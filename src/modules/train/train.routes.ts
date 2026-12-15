@@ -144,8 +144,9 @@ router.get("/:trainId/coaches", (req:Request, res:Response)=>{
   const train = findTrain(req);
   if(!train){
     res.status(404).json({success:false, message:"Train not found"});
+    return; // stop here: otherwise a 200 would also be sent
   }
-  const trainCoaches = coaches.filter((c)=>c.trainId === train?.id);
+  const trainCoaches = coaches.filter((c)=>c.trainId === train.id);
   res.status(200).json({
     success:true,
     notice,

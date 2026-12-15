@@ -1,15 +1,31 @@
 import express,{type Request, type  Response} from "express";
-import { DEMO_NOTICE } from "../reservations/reservations.store.js";
+import { DEMO_NOTICE, getBooking } from "../reservations/reservations.store.js";
 import { createMockPayment, getPayment } from "./payments.store.js";
+import { authenticateToken } from "../../middlewares/auth.middleware.js";
 
 
 export const router = express.Router();
+// Payments are protected: only the booking owner may pay for a booking.
+router.use(authenticateToken);
 
 function bad(res:Response, status:number, message:string, extra:object = {}){
   res.status(status).json({success:false, notice:DEMO_NOTICE, message, ...extra});
 }
 
+// The only trusted identity: `sub` of the verified JWT.
+function getUserId(res:Response): string | null {
+  const sub = (res.locals.authUser as { sub?: unknown } | undefined)?.sub;
+  if (typeof sub !== "string" || sub.trim() === "") {
+    bad(res, 401, "Authenticated user identity is missing or invalid");
+    return null;
+  }
+  return sub;
+}
+
 router.post("/", (req:Request, res:Response)=>{
+  const userId = getUserId(res);
+  if (userId === null) return;
+
   const body:unknown = req.body;
   if(typeof body !== "object" || body === null || Array.isArray(body)){
     bad(res,400, "Request body must be a JSON object with bookingId and simulateOutcome");
@@ -33,7 +49,16 @@ router.post("/", (req:Request, res:Response)=>{
     return;
   }
 
-  const result = createMockPayment(bookingId.trim().toLowerCase(), simulateOutcome);
+  // Check ownership through the booking. Missing and foreign bookings get the
+  // same 404, so this endpoint cannot be used to discover someone else's ID.
+  const cleanBookingId = bookingId.trim().toLowerCase();
+  const booking = getBooking(cleanBookingId);
+  if (!booking || booking.userId !== userId) {
+    bad(res, 404, "Booking not found");
+    return;
+  }
+
+  const result = createMockPayment(cleanBookingId, simulateOutcome);
   if (!result.ok) {
     if (result.error === "booking_not_found") {
       bad(res, 404, "Booking not found");
@@ -60,6 +85,9 @@ router.post("/", (req:Request, res:Response)=>{
 });
 
 router.get("/:paymentId", (req:Request, res:Response)=>{
+  const userId = getUserId(res);
+  if (userId === null) return;
+
   const paymentId= String (req.params.paymentId).trim().toLowerCase();
   if (!/^pay-[0-9a-f-]{36}$/.test(paymentId)) {
     bad(res, 400, "Invalid payment ID format");
@@ -67,8 +95,10 @@ router.get("/:paymentId", (req:Request, res:Response)=>{
   }
 
   const payment = getPayment(paymentId);
-  if(!payment){
-    bad(res, 400, "Payment not found");
+  // A payment has no userId of its own: ownership is inherited from its booking.
+  const booking = payment ? getBooking(payment.bookingId) : undefined;
+  if(!payment || !booking || booking.userId !== userId){
+    bad(res, 404, "Payment not found");
     return;
   }
 

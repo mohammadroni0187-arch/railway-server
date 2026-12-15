@@ -10,6 +10,8 @@ const HOLD_MS = HOLD_MINUTES * 60 *1000;
 
 export interface SeatHold{
   id: string;
+  // Owner of the hold. Comes from the verified JWT `sub`, never from the body.
+  userId: string;
   trainId: string;
   coachId: string;
   seatIds: string[];
@@ -22,6 +24,8 @@ export interface SeatHold{
 export interface Booking{
     id: string;
   holdId: string;
+  // Inherited from the hold, which got it from the verified JWT `sub`.
+  userId: string;
   trainId: string;
   coachId: string;
   seatIds: string[];
@@ -89,6 +93,7 @@ export function createHold(
   coach:Coach,
   seatIds:string[],
   journeyDate:string,
+  userId:string,
   now : number =Date.now(),
 ): CreateHoldResult{
   const unavailable = findUnavailableSeats(coach, seatIds, journeyDate, now);
@@ -96,6 +101,7 @@ export function createHold(
 
   const hold:SeatHold ={
     id:`hold-${randomUUID()}`,
+    userId,
     trainId:coach.trainId,
     coachId:coach.id,
     seatIds:[...seatIds],
@@ -114,11 +120,15 @@ export function getHold(holdId:string):SeatHold | undefined{
   return holds.get(holdId);
 }
 
-export type CreateBookingResult= | {ok:true; booking: Booking}|{ok:false ; error:"not_found" |"expired"| "already_booked" | "conflict"; bookingId? :string};
+export type CreateBookingResult= | {ok:true; booking: Booking}|{ok:false ; error:"not_found" |"forbidden" | "expired"| "already_booked" | "conflict"; bookingId? :string};
 
-export function createBookingFromHold(holdId:string, now:number = Date.now()): CreateBookingResult{
+export function createBookingFromHold(holdId:string, userId:string, now:number = Date.now()): CreateBookingResult{
   const hold = holds.get(holdId);
 if(!hold) return {ok :false, error :"not_found"};
+
+// Ownership is checked BEFORE the "already_booked" branch so another user
+// cannot learn the bookingId attached to somebody else's hold.
+if(hold.userId !== userId) return {ok:false, error:"forbidden"};
 
 const status = getHoldStatus(hold, now);
 if(status === "booked" && hold.bookingId){
@@ -131,6 +141,8 @@ if(conflict)return {ok:false, error:"conflict"};
 const booking:Booking={
   id: `bkg-${randomUUID()}`,
     holdId: hold.id,
+    // Copied from the hold, not from the request body.
+    userId: hold.userId,
     trainId: hold.trainId,
     coachId: hold.coachId,
     seatIds: [...hold.seatIds],
